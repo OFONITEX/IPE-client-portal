@@ -99,15 +99,6 @@ export function Footer() {
                 <span>Federal Secretariat Complex, CBD, Abuja, Nigeria</span>
               </li>
             </ul>
-            <div className="mt-4 pt-4 border-t border-slate-800">
-              <Link
-                href="/admin"
-                className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1.5"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                Authorized Admin Sign In
-              </Link>
-            </div>
           </div>
         </div>
 

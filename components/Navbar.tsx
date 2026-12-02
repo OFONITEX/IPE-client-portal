@@ -7,7 +7,6 @@ import {
   Shield,
   Search,
   FileText,
-  Lock,
   Menu,
   X,
   PhoneCall,
@@ -37,13 +36,6 @@ export function Navbar() {
               <PhoneCall className="w-3 h-3 text-emerald-400" />
               <span>Helpdesk: +234 (0) 800 433 6848</span>
             </span>
-            <Link
-              href="/admin"
-              className="text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1 transition"
-            >
-              <Lock className="w-3 h-3" />
-              Admin Access
-            </Link>
           </div>
         </div>
       </div>
@@ -226,13 +218,6 @@ export function Navbar() {
             className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-100"
           >
             Track Status
-          </Link>
-          <Link
-            href="/admin"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-amber-700 bg-amber-50"
-          >
-            Admin Portal
           </Link>
           <div className="pt-2">
             <Link

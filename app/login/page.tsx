@@ -13,7 +13,6 @@ import {
   AlertCircle,
   Loader2,
   CheckCircle2,
-  ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -176,7 +175,7 @@ function LoginFormContent() {
           </form>
 
           {/* Switch to sign up */}
-          <div className="pt-4 border-t border-slate-200 text-center space-y-2">
+          <div className="pt-4 border-t border-slate-200 text-center">
             <p className="text-xs text-slate-600">
               Don&apos;t have an account yet?{" "}
               <Link
@@ -186,16 +185,6 @@ function LoginFormContent() {
                 Create an account
               </Link>
             </p>
-
-            <div className="pt-2">
-              <Link
-                href="/admin/login"
-                className="text-[11px] text-slate-400 hover:text-slate-600 font-medium inline-flex items-center gap-1"
-              >
-                <ShieldAlert className="w-3 h-3 text-amber-500" />
-                <span>Portal Administrator Access</span>
-              </Link>
-            </div>
           </div>
 
           {/* Security note */}

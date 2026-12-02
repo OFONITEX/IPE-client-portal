@@ -44,15 +44,9 @@ Cloudflare will automatically issue and provision a free **SSL / TLS Certificate
 
 ---
 
-## 🔐 Custom Admin Backoffice (`/admin`)
+## 🔐 Separate Admin Portal (`admin.instantipesubmit.com.ng`)
 
-- **Login Credentials**:
-  - URL: `/admin/login`
-  - Email: `admin@instantipesubmit.com.ng`
-  - Password: `Admin@2026Password!`
-- **Dashboard**: High-priority overview of submissions awaiting acceptance, active processing queue, revenue, and breakdown across all 5 services.
-- **Submissions Management**: Search, filter by service/status, review details, add internal notes, assign clearance certificates, and **Export to CSV**.
-- **Settings & Live Pricing**: Configure rates for all 5 services and manage Paystack API keys.
+The administration console is hosted separately in [`identity_admin_portal`](../identity_admin_portal) on `https://admin.instantipesubmit.com.ng` (Cloudflare Pages project `ipe-admin-portal`), and admin links/routes are not exposed on the public portal.
 
 ---
 
@@ -67,4 +61,3 @@ Visit:
 - Public Portal: `http://localhost:3000`
 - Submit Service: `http://localhost:3000/submit`
 - Track Status: `http://localhost:3000/track`
-- Admin Portal: `http://localhost:3000/admin`
