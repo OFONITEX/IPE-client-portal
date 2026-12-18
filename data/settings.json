@@ -1,22 +1,24 @@
 {
   "portalName": "InstantIPESubmit",
-  "portalTagline": "instantipesubmit.com.ng • Fast-Track IPE, Mod IPE, Validation, Mod Validation & Modifications",
+  "portalTagline": "instantipesubmit.com.ng • Fast-Track Verification, IPE, Mod IPE, Validation, Mod Validation & Modifications",
   "supportEmail": "support@instantipesubmit.com.ng",
   "supportPhone": "+234 (0) 800 433 6848",
   "supportWhatsApp": "+2348004336848",
   "currency": "NGN",
   "currencySymbol": "₦",
   "rates": {
+    "verification": 150,
     "ipe": 550,
     "modIpe": 2000,
     "validation": 1000,
     "modValidation": 1500,
     "modification": 6500
   },
-  "paystack": {
+  "monnify": {
     "enabled": true,
-    "publicKey": "pk_test_sample_key_identity_portal",
-    "secretKey": "sk_test_sample_secret_identity_portal",
-    "testMode": true
+    "baseUrl": "https://api.monnify.com",
+    "apiKey": "",
+    "secretKey": "",
+    "contractCode": ""
   }
 }

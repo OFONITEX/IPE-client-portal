@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ServiceConfig } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
-import { ShieldAlert, FileEdit, CheckCircle2, RefreshCw, Sliders, ArrowRight } from "lucide-react";
+import { ShieldCheck, ShieldAlert, FileEdit, CheckCircle2, RefreshCw, Sliders, ArrowRight } from "lucide-react";
 
 interface Props {
   service: ServiceConfig;
@@ -11,6 +11,8 @@ interface Props {
 export function ServiceCard({ service }: Props) {
   const getIcon = (id: string) => {
     switch (id) {
+      case "VERIFICATION":
+        return <ShieldCheck className="w-4 h-4 text-emerald-600" />;
       case "IPE":
         return <ShieldAlert className="w-4 h-4 text-emerald-600" />;
       case "MOD_IPE":

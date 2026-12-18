@@ -2,19 +2,20 @@
 
 A full-stack, enterprise-grade Next.js web application for managing identity clearances, exception holds, and national identity number (NIN) verification & modification submissions on **instantipesubmit.com.ng**.
 
-Includes a **public submission & tracking portal** with integrated payment gateway (Paystack & instant simulation) and a **custom admin backoffice** where administrators review, accept, and process applications after payment confirmation.
+Includes a **public submission & tracking portal** powered by **Monnify Live API** (payments via Web SDK / checkout redirect) and **MyNINVerify Live API** (₦150 NIN Verification via `/api/v1/verify/nin`), plus a **custom admin backoffice** where administrators review, accept, and process applications after payment confirmation.
 
 ---
 
-## 🚀 The 5 Supported Identity Services & Agent Pricing
+## 🚀 The 6 Supported Identity Services & Agent Pricing
 
 | # | Service Name | Code | Input Requirement | Agent Fee | Scope / Description |
 |---|---|---|---|---|---|
-| **1** | **IPE Clearance** | `IPE` | **15 alphanumeric characters** | **₦550** | Fresh enrollment exception resolution |
-| **2** | **Mod IPE** | `MOD_IPE` | **15 alphanumeric characters** | **₦2,000** | Exception holds triggered during modifications |
-| **3** | **NIN Validation** | `VALIDATION` | **11 numeric digits** | **₦1,000** | Central NIN verification & KYC record sync |
-| **4** | **Mod Validation** | `MOD_VALIDATION` | **11 numeric digits** | **₦1,500** | Validation & synchronization after modification |
-| **5** | **NIN Modification** | `MODIFICATION` | **11 numeric digits** | **Name: ₦6,500<br>Phone: ₦6,500<br>DOB: ₦53,000** | Data corrections *(Name Correction, Phone Number, Date of Birth, DOB above 5 years)* |
+| **1** | **NIN Verification** | `VERIFICATION` | **11 numeric digits** | **₦150** | Instant NIN lookup via Verification API |
+| **2** | **IPE Clearance** | `IPE` | **15 alphanumeric characters** | **₦550** | Fresh enrollment exception resolution |
+| **3** | **Mod IPE** | `MOD_IPE` | **15 alphanumeric characters** | **₦2,000** | Exception holds triggered during modifications |
+| **4** | **NIN Validation** | `VALIDATION` | **11 numeric digits** | **₦1,000** | Central NIN verification & KYC record sync |
+| **5** | **Mod Validation** | `MOD_VALIDATION` | **11 numeric digits** | **₦1,500** | Validation & synchronization after modification |
+| **6** | **NIN Modification** | `MODIFICATION` | **11 numeric digits** | **Name: ₦6,500<br>Phone: ₦6,500<br>DOB: ₦53,000** | Data corrections *(Name Correction, Phone Number, Date of Birth, DOB above 5 years)* |
 
 ---
 

@@ -13,9 +13,94 @@ import {
   Copy,
   Check,
   Shield,
+  ShieldCheck,
   ArrowRight,
   Loader2,
+  RefreshCw,
+  AlertCircle,
+  Download,
 } from "lucide-react";
+
+interface VerificationState {
+  loading: boolean;
+  paused?: boolean;
+  configured?: boolean;
+  status?: string;
+  message?: string;
+  result?: any;
+  error?: string;
+}
+
+function getServiceLabel(serviceType: string): string {
+  switch (serviceType) {
+    case "VERIFICATION":
+      return "NIN Verification";
+    case "IPE":
+      return "IPE Clearance";
+    case "MOD_IPE":
+      return "Mod IPE";
+    case "VALIDATION":
+      return "NIN Validation";
+    case "MOD_VALIDATION":
+      return "Mod Validation";
+    case "MODIFICATION":
+      return "NIN Modification";
+    default:
+      return serviceType;
+  }
+}
+
+function extractResultFields(payload: any): Array<{ label: string; value: string }> {
+  if (!payload || typeof payload !== "object") return [];
+  const source =
+    payload.responseBody && typeof payload.responseBody === "object" && !Array.isArray(payload.responseBody)
+      ? payload.responseBody
+      : payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+      ? payload.data
+      : payload;
+  const entries: Array<{ label: string; value: string }> = [];
+  for (const [key, val] of Object.entries(source)) {
+    if (key.startsWith("_")) continue;
+    if (key === "photo" || key === "slip_pdf_url") continue;
+    if (val === null || val === undefined || val === "") continue;
+    if (typeof val === "object") continue;
+    const strVal = String(val);
+    if (strVal.length > 200 || strVal.startsWith("data:image/")) continue;
+    entries.push({
+      label: key.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"),
+      value: strVal,
+    });
+    if (entries.length >= 16) break;
+  }
+  return entries;
+}
+
+function getSafePhoto(payload: any): string | null {
+  const source =
+    payload?.data && typeof payload.data === "object" ? payload.data : payload;
+  const photo = source?.photo;
+  if (typeof photo === "string" && photo.startsWith("data:image/")) {
+    return photo;
+  }
+  return null;
+}
+
+function getSafeSlipUrl(payload: any): string | null {
+  const source =
+    payload?.data && typeof payload.data === "object" ? payload.data : payload;
+  const url = source?.slip_pdf_url;
+  if (typeof url === "string") {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:") {
+        return parsed.toString();
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 function SuccessContent() {
   const searchParams = useSearchParams();
@@ -24,6 +109,8 @@ function SuccessContent() {
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [verification, setVerification] = useState<VerificationState>({ loading: false });
+  const [showRawJson, setShowRawJson] = useState(false);
 
   useEffect(() => {
     if (submissionId) {
@@ -33,12 +120,98 @@ function SuccessContent() {
     }
   }, [submissionId]);
 
+  const runNinVerification = async (id: string) => {
+    setVerification({ loading: true });
+    try {
+      const res = await fetch("/api/verify-nin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submissionId: id }),
+      });
+      const data: any = await res.json();
+      if (!res.ok || !data.success) {
+        setVerification({
+          loading: false,
+          configured: data.configured,
+          error: data.message || "Unable to complete NIN verification.",
+        });
+        return;
+      }
+
+      if (data.paused === true) {
+        setVerification({
+          loading: false,
+          paused: true,
+          configured: true,
+          status: data.status || "QUEUED_FOR_ADMIN",
+          message: data.message,
+        });
+        return;
+      }
+
+      if (data.configured === false) {
+        setVerification({
+          loading: false,
+          configured: false,
+          status: data.status,
+          message: data.message,
+        });
+        return;
+      }
+
+      setVerification({
+        loading: false,
+        configured: true,
+        status: data.status || "COMPLETED",
+        result: data.data,
+      });
+      setSubmission((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: "COMPLETED",
+              certificateRef: prev.certificateRef || `VER-${prev.trackingId}`,
+            }
+          : prev
+      );
+    } catch {
+      setVerification({
+        loading: false,
+        error: "Network error while contacting the verification endpoint.",
+      });
+    }
+  };
+
   const fetchSubmission = async () => {
     try {
       const res = await fetch(`/api/submissions/${submissionId}`);
       const data: any = await res.json();
       if (res.ok && data.success) {
-        setSubmission(data.data);
+        const sub: Submission = data.data;
+        setSubmission(sub);
+
+        if (sub.serviceType === "VERIFICATION" && sub.paymentStatus === "PAID") {
+          let cachedResult: any = null;
+          if (sub.additionalNotes) {
+            try {
+              const parsed = JSON.parse(sub.additionalNotes);
+              if (parsed && parsed._type === "NIN_VERIFICATION_RESULT") {
+                cachedResult = parsed;
+              }
+            } catch {}
+          }
+
+          if (cachedResult) {
+            setVerification({
+              loading: false,
+              configured: true,
+              status: "COMPLETED",
+              result: cachedResult,
+            });
+          } else {
+            runNinVerification(sub.id);
+          }
+        }
       }
     } catch {
     } finally {
@@ -166,7 +339,7 @@ function SuccessContent() {
               <div className="space-y-1.5">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Service Category:</span>
-                  <span className="font-semibold text-slate-900">{submission.serviceType}</span>
+                  <span className="font-semibold text-slate-900">{getServiceLabel(submission.serviceType)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">
@@ -229,19 +402,176 @@ function SuccessContent() {
             </div>
           </div>
 
+          {submission.serviceType === "VERIFICATION" && submission.paymentStatus === "PAID" && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                      NIN Verification Result
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Automated Verification API lookup for NIN {submission.identifierCode}
+                    </p>
+                  </div>
+                </div>
+                {!verification.loading && (
+                  <button
+                    type="button"
+                    onClick={() => runNinVerification(submission.id)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition print:hidden"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{verification.result ? "Refresh" : "Retry Verification"}</span>
+                  </button>
+                )}
+              </div>
+
+              {verification.loading && (
+                <div className="flex items-center gap-2.5 text-sm text-emerald-800 bg-white rounded-xl p-4 border border-emerald-100">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600 shrink-0" />
+                  <span>Contacting Verification API for NIN {submission.identifierCode}...</span>
+                </div>
+              )}
+
+              {!verification.loading && verification.paused && !verification.error && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-2.5 text-xs text-blue-900">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-bold">Queued in Admin Portal</p>
+                    <p className="leading-relaxed">
+                      {verification.message ||
+                        "Automated API lookup is currently paused. Your 11-digit NIN verification submission has been sent to the Admin Portal for processing."}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {!verification.loading && !verification.paused && verification.configured === false && !verification.error && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-2.5 text-xs text-amber-900">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-bold">Verification API Not Configured Yet</p>
+                    <p className="leading-relaxed">
+                      {verification.message ||
+                        "Add your live MYNINVERIFY_API_KEY (mnv_live_...) to .env / .env.local (or Cloudflare Pages environment variables), then click Retry Verification."}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {!verification.loading && verification.error && (
+                <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start gap-2.5 text-xs text-rose-800">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Verification Request Failed</p>
+                    <p>{verification.error}</p>
+                  </div>
+                </div>
+              )}
+
+              {!verification.loading && verification.result && (() => {
+                const fields = extractResultFields(verification.result.data);
+                const photo = getSafePhoto(verification.result.data);
+                const slipUrl = getSafeSlipUrl(verification.result.data);
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-4 items-start">
+                      {photo && (
+                        <div className="w-24 h-28 rounded-xl border-2 border-emerald-500 overflow-hidden shadow-md shrink-0 bg-white">
+                          <img
+                            src={photo}
+                            alt="Verified Identity Portrait"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      {fields.length > 0 && (
+                        <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {fields.map((field) => (
+                            <div
+                              key={field.label}
+                              className="bg-white rounded-xl border border-emerald-100 px-3.5 py-2.5 text-xs"
+                            >
+                              <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">
+                                {field.label}
+                              </span>
+                              <span className="font-semibold text-slate-900 break-words">{field.value}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {slipUrl && (
+                      <div className="flex flex-wrap items-center gap-3 print:hidden">
+                        <a
+                          href={slipUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Download Official PDF Slip</span>
+                        </a>
+                      </div>
+                    )}
+
+                    <div className="print:hidden">
+                      <button
+                        type="button"
+                        onClick={() => setShowRawJson((prev) => !prev)}
+                        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
+                      >
+                        {showRawJson ? "Hide Raw API Response" : "View Raw API Response"}
+                      </button>
+                      {showRawJson && (
+                        <pre className="mt-2 p-3 rounded-xl bg-slate-900 text-emerald-300 text-[11px] overflow-x-auto max-h-64">
+                          {JSON.stringify(verification.result.data, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
           <div className="text-xs text-slate-500 leading-relaxed border-t border-slate-200 pt-4 space-y-1">
             <p className="font-bold text-slate-700">Next Steps & Processing Information:</p>
-            <p>
-              1. Your application is now visible to the clearance administrators in the verification console.
-            </p>
-            <p>
-              2. An authorized officer will review your {submission.serviceType} submission and accept it into the
-              synchronization queue.
-            </p>
-            <p>
-              3. You can revisit this portal at any time and enter tracking ID <strong>{submission.trackingId}</strong> to
-              download your clearance slip upon completion.
-            </p>
+            {submission.serviceType === "VERIFICATION" ? (
+              <>
+                <p>
+                  1. Your ₦150 NIN verification request is paid and linked to tracking ID{" "}
+                  <strong>{submission.trackingId}</strong>.
+                </p>
+                <p>
+                  2. Your 11-digit NIN verification submission is queued in the Admin Portal for officer review and
+                  processing (automated API lookup is currently paused).
+                </p>
+                <p>
+                  3. You can revisit this receipt or check <strong>/track</strong> at any time using{" "}
+                  <strong>{submission.trackingId}</strong>.
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  1. Your application is now visible to the clearance administrators in the verification console.
+                </p>
+                <p>
+                  2. An authorized officer will review your {submission.serviceType} submission and accept it into the
+                  synchronization queue.
+                </p>
+                <p>
+                  3. You can revisit this portal at any time and enter tracking ID <strong>{submission.trackingId}</strong> to
+                  download your clearance slip upon completion.
+                </p>
+              </>
+            )}
           </div>
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 print:hidden">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
+import React, { useEffect, useState, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Submission } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
@@ -10,13 +10,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Sparkles,
   ChevronRight,
 } from "lucide-react";
 
 declare global {
   interface Window {
-    PaystackPop?: any;
+    MonnifySDK?: any;
   }
 }
 
@@ -24,6 +23,9 @@ function PaymentContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const submissionId = searchParams.get("id") || "";
+  const returnedPaymentRef = searchParams.get("paymentReference") || "";
+  const returnedTransactionRef = searchParams.get("transactionReference") || "";
+  const autoVerifiedRef = useRef(false);
 
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,6 +40,19 @@ function PaymentContent() {
       setLoading(false);
     }
   }, [submissionId]);
+
+  useEffect(() => {
+    if (
+      submission &&
+      submission.paymentStatus !== "PAID" &&
+      returnedPaymentRef &&
+      !autoVerifiedRef.current
+    ) {
+      autoVerifiedRef.current = true;
+      setProcessing(true);
+      verifyPayment(returnedPaymentRef, returnedTransactionRef || undefined);
+    }
+  }, [submission, returnedPaymentRef, returnedTransactionRef]);
 
   const fetchSubmission = async () => {
     try {
@@ -59,7 +74,7 @@ function PaymentContent() {
     }
   };
 
-  const handlePaystackPayment = async () => {
+  const handleMonnifyPayment = async () => {
     if (!submission) return;
     setProcessing(true);
     setErrorMsg("");
@@ -72,52 +87,60 @@ function PaymentContent() {
       });
       const initData: any = await initRes.json();
       if (!initRes.ok || !initData.success) {
-        throw new Error(initData.message || "Failed to initialize payment gateway");
+        throw new Error(initData.message || "Failed to initialize Monnify payment.");
       }
 
-      const { reference, amountInKobo, email, publicKey } = initData.data;
+      const {
+        reference,
+        checkoutUrl,
+        apiKey,
+        contractCode,
+        amount,
+        email,
+        applicantName,
+        currency,
+      } = initData.data;
 
-      if (typeof window !== "undefined" && window.PaystackPop) {
-        const handler = window.PaystackPop.setup({
-          key: publicKey,
-          email,
-          amount: amountInKobo,
-          ref: reference,
-          currency: "NGN",
+      if (typeof window !== "undefined" && window.MonnifySDK && apiKey && contractCode) {
+        window.MonnifySDK.initialize({
+          amount: Number(amount),
+          currency: currency || "NGN",
+          reference,
+          customerFullName: applicantName || submission.applicantName,
+          customerEmail: email || submission.email,
+          apiKey,
+          contractCode,
+          paymentDescription: `InstantIPESubmit ${submission.serviceType} (${submission.trackingId})`,
+          isTestMode: false,
+          paymentMethods: ["CARD", "ACCOUNT_TRANSFER", "USSD"],
           metadata: {
-            custom_fields: [
-              { display_name: "Service Type", variable_name: "service_type", value: submission.serviceType },
-              { display_name: "Identifier Code", variable_name: "identifier_code", value: submission.identifierCode },
-              { display_name: "Tracking ID", variable_name: "tracking_id", value: submission.trackingId },
-            ],
+            service_type: submission.serviceType,
+            identifier_code: submission.identifierCode,
+            tracking_id: submission.trackingId,
           },
-          callback: async function () {
-            await verifyPayment(reference, "paystack");
+          onComplete: async function (response: any) {
+            await verifyPayment(reference, response?.transactionReference);
           },
           onClose: function () {
             setProcessing(false);
           },
         });
-        handler.openIframe();
-      } else {
-        await handleInstantSimulatedPayment();
+        return;
       }
+
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return;
+      }
+
+      throw new Error("Monnify checkout could not be launched. Please try again.");
     } catch (err: any) {
-      setErrorMsg(err.message || "Error opening payment gateway");
+      setErrorMsg(err.message || "Error opening Monnify payment gateway.");
       setProcessing(false);
     }
   };
 
-  const handleInstantSimulatedPayment = async () => {
-    if (!submission) return;
-    setProcessing(true);
-    setErrorMsg("");
-
-    const ref = `SIM-PAY-${Date.now()}`;
-    await verifyPayment(ref, "demo_simulated", true);
-  };
-
-  const verifyPayment = async (reference: string, channel: string, simulated: boolean = false) => {
+  const verifyPayment = async (reference: string, transactionReference?: string) => {
     try {
       const verifyRes = await fetch("/api/pay/verify", {
         method: "POST",
@@ -125,8 +148,7 @@ function PaymentContent() {
         body: JSON.stringify({
           submissionId: submission!.id,
           reference,
-          channel,
-          simulated,
+          transactionReference,
         }),
       });
 
@@ -197,7 +219,7 @@ function PaymentContent() {
             Confirm & Complete Payment
           </h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Your application reference has been registered. Complete payment to route to admin for acceptance.
+            Your application reference has been registered. Complete payment via Monnify to proceed.
           </p>
         </div>
 
@@ -208,7 +230,7 @@ function PaymentContent() {
             </div>
             <h2 className="text-2xl font-bold text-slate-900">Payment Successfully Confirmed!</h2>
             <p className="text-sm text-slate-600">
-              Your submission has been queued for admin acceptance. Redirecting to your official receipt...
+              Your submission has been processed. Redirecting to your official receipt...
             </p>
             <div className="pt-2">
               <Loader2 className="w-5 h-5 animate-spin text-emerald-600 mx-auto" />
@@ -226,7 +248,9 @@ function PaymentContent() {
                 <div>
                   <span className="text-xs uppercase tracking-wider text-slate-400 block">Service Selected</span>
                   <span className="font-bold text-lg text-white">
-                    {submission.serviceType === "IPE"
+                    {submission.serviceType === "VERIFICATION"
+                      ? "NIN Verification"
+                      : submission.serviceType === "IPE"
                       ? "IPE Exception Clearance"
                       : submission.serviceType === "MOD_IPE"
                       ? "Mod IPE Clearance"
@@ -281,13 +305,13 @@ function PaymentContent() {
 
             <div className="space-y-4">
               <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                Select Payment Method
+                Payment Method
               </h3>
 
               <button
                 type="button"
                 disabled={processing}
-                onClick={handlePaystackPayment}
+                onClick={handleMonnifyPayment}
                 className="w-full p-4 rounded-xl border-2 border-emerald-600 bg-emerald-50 hover:bg-emerald-100/80 transition flex items-center justify-between group disabled:opacity-75"
               >
                 <div className="flex items-center gap-3 text-left">
@@ -296,10 +320,10 @@ function PaymentContent() {
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 text-sm sm:text-base">
-                      Pay with Paystack (Card, Transfer, USSD)
+                      Pay with Monnify (Card, Transfer, USSD)
                     </h4>
                     <p className="text-xs text-slate-500">
-                      Supports all Nigerian bank cards, transfers, and instant USSD.
+                      Supports all Nigerian bank cards, bank transfers, and instant USSD.
                     </p>
                   </div>
                 </div>
@@ -309,26 +333,11 @@ function PaymentContent() {
                   <ChevronRight className="w-5 h-5 text-emerald-700 group-hover:translate-x-1 transition" />
                 )}
               </button>
-
-              <div className="pt-2">
-                <button
-                  type="button"
-                  disabled={processing}
-                  onClick={handleInstantSimulatedPayment}
-                  className="w-full py-3 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-75"
-                >
-                  <Sparkles className="w-4 h-4 text-amber-500" />
-                  <span>Instant Test Payment (Demo Checkout)</span>
-                </button>
-                <p className="text-[11px] text-center text-slate-400 mt-1.5">
-                  Allows instant payment simulation for rapid review and testing.
-                </p>
-              </div>
             </div>
 
             <div className="pt-4 border-t border-slate-200 flex items-center justify-center gap-2 text-xs text-slate-400">
               <Lock className="w-3.5 h-3.5 text-emerald-600" />
-              <span>TLS 1.3 Certified • Verified Payment Gateway</span>
+              <span>TLS 1.3 Certified • Secured by Monnify</span>
             </div>
           </div>
         )}

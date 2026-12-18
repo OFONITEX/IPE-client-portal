@@ -60,12 +60,20 @@ export const onRequestPost = async (context: any) => {
       );
     }
 
-    const validServices: ServiceType[] = ["IPE", "MOD_IPE", "VALIDATION", "MOD_VALIDATION", "MODIFICATION"];
+    const validServices: ServiceType[] = [
+      "VERIFICATION",
+      "IPE",
+      "MOD_IPE",
+      "VALIDATION",
+      "MOD_VALIDATION",
+      "MODIFICATION",
+    ];
     if (!validServices.includes(serviceType)) {
       return Response.json(
         {
           success: false,
-          message: "Invalid service type. Must be IPE, MOD_IPE, VALIDATION, MOD_VALIDATION, or MODIFICATION.",
+          message:
+            "Invalid service type. Must be VERIFICATION, IPE, MOD_IPE, VALIDATION, MOD_VALIDATION, or MODIFICATION.",
         },
         { status: 400 }
       );
@@ -80,8 +88,9 @@ export const onRequestPost = async (context: any) => {
     }
 
     const settings = await getSettings(context.env);
-    let price = 550;
-    if (serviceType === "IPE") price = settings.rates.ipe ?? 550;
+    let price = 150;
+    if (serviceType === "VERIFICATION") price = settings.rates.verification ?? 150;
+    else if (serviceType === "IPE") price = settings.rates.ipe ?? 550;
     else if (serviceType === "MOD_IPE") price = settings.rates.modIpe ?? 2000;
     else if (serviceType === "VALIDATION") price = settings.rates.validation ?? 1000;
     else if (serviceType === "MOD_VALIDATION") price = settings.rates.modValidation ?? 1500;

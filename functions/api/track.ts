@@ -52,10 +52,18 @@ function maskSensitive(submission: any) {
     maskedCode = maskedCode.substring(0, 4) + "******" + maskedCode.substring(10);
   }
 
+  let safeNotes = submission.additionalNotes;
+  if (submission.serviceType === "VERIFICATION") {
+    safeNotes = undefined;
+  } else if (typeof safeNotes === "string" && safeNotes.includes("NIN_VERIFICATION_RESULT")) {
+    safeNotes = undefined;
+  }
+
   return {
     ...submission,
     applicantName: maskedName,
     identifierCode: maskedCode,
     email: submission.email ? submission.email.replace(/(.{2})(.*)(?=@)/, "$1***") : "",
+    additionalNotes: safeNotes,
   };
 }

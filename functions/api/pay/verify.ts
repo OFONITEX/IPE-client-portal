@@ -1,8 +1,9 @@
-import { getSubmissionById, updateSubmission, getSettings } from "../../../lib/db";
+import { getSubmissionById, updateSubmission } from "../../../lib/db";
+import { getMonnifyConfig, verifyMonnifyTransaction } from "../../../lib/monnify";
 
 export const onRequestPost = async (context: any) => {
   try {
-    const { submissionId, reference, channel = "paystack", simulated = false } = (await context.request.json()) as any;
+    const { submissionId, reference, transactionReference } = (await context.request.json()) as any;
 
     if (!submissionId || !reference) {
       return Response.json(
@@ -16,57 +17,79 @@ export const onRequestPost = async (context: any) => {
       return Response.json({ success: false, message: "Submission not found" }, { status: 404 });
     }
 
-    const settings = await getSettings(context.env);
-    let paymentVerified = false;
-
-    if (!simulated && settings.paystack.secretKey && !settings.paystack.secretKey.includes("sample_secret")) {
-      try {
-        const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
-          headers: {
-            Authorization: `Bearer ${settings.paystack.secretKey}`,
-          },
-        });
-        const verifyData: any = await verifyRes.json();
-        if (verifyData.status && verifyData.data.status === "success") {
-          paymentVerified = true;
-        } else {
-          return Response.json(
-            { success: false, message: "Payment verification failed with provider." },
-            { status: 400 }
-          );
-        }
-      } catch (err: any) {
-        if (settings.paystack.testMode) {
-          paymentVerified = true;
-        } else {
-          return Response.json(
-            { success: false, message: "Could not reach payment provider." },
-            { status: 502 }
-          );
-        }
-      }
-    } else {
-      paymentVerified = true;
+    const monnify = getMonnifyConfig(context.env);
+    if (monnify.configError) {
+      return Response.json({ success: false, message: monnify.configError }, { status: 400 });
     }
 
-    if (paymentVerified) {
-      const updated = await updateSubmission(submission.id, {
+    if (!monnify.isConfigured) {
+      return Response.json(
+        {
+          success: false,
+          message:
+            "Live Monnify API keys are not configured. Set MONNIFY_API_KEY, MONNIFY_SECRET_KEY, and MONNIFY_CONTRACT_CODE in .env / .env.local (or Cloudflare Pages environment variables).",
+        },
+        { status: 503 }
+      );
+    }
+
+    let verifyResult;
+    try {
+      verifyResult = await verifyMonnifyTransaction(
+        monnify,
+        reference,
+        typeof transactionReference === "string" ? transactionReference : undefined
+      );
+    } catch (err: any) {
+      return Response.json(
+        {
+          success: false,
+          message: err?.message || "Could not verify transaction with Monnify.",
+        },
+        { status: 502 }
+      );
+    }
+
+    if (!verifyResult.verified) {
+      return Response.json(
+        {
+          success: false,
+          message:
+            verifyResult.message ||
+            `Monnify payment status is ${verifyResult.paymentStatus || "UNPAID"}.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    if (verifyResult.amountPaid < Number(submission.amount)) {
+      return Response.json(
+        {
+          success: false,
+          message: "Verified payment amount is less than the required service fee.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const updated = await updateSubmission(
+      submission.id,
+      {
         paymentStatus: "PAID",
-        paymentReference: reference,
-        paymentChannel: channel as any,
+        paymentReference: verifyResult.paymentReference || reference,
+        paymentChannel: "monnify",
         paidAt: new Date().toISOString(),
         status: "PAID_PENDING_ACCEPTANCE",
-      }, context.env);
+      },
+      context.env
+    );
 
-      return Response.json({
-        success: true,
-        message: "Payment successfully confirmed! Submission queued for admin acceptance.",
-        data: updated,
-      });
-    }
-
-    return Response.json({ success: false, message: "Unable to verify transaction." }, { status: 400 });
+    return Response.json({
+      success: true,
+      message: "Payment successfully confirmed! Submission queued for processing.",
+      data: updated,
+    });
   } catch (error: any) {
-    return Response.json({ success: false, message: error.message }, { status: 500 });
+    return Response.json({ success: false, message: error?.message || "Verification failed." }, { status: 500 });
   }
 };

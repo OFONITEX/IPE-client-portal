@@ -19,7 +19,7 @@ export function Footer() {
               </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Unified digital clearinghouse for IPE, Mod IPE, Validation, Mod Validation, and NIN Modification submissions.
+              Unified digital clearinghouse for NIN Verification, IPE, Mod IPE, Validation, Mod Validation, and NIN Modification submissions.
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-400">
               <Lock className="w-3.5 h-3.5" />
@@ -27,10 +27,15 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Direct Services (5 Services) */}
+          {/* Direct Services (6 Services — Verification First) */}
           <div>
             <h4 className="text-white text-sm font-semibold mb-4 tracking-wider uppercase">Direct Services</h4>
             <ul className="space-y-2 text-sm">
+              <li>
+                <Link href="/submit?service=VERIFICATION" className="hover:text-emerald-400 transition">
+                  NIN Verification (11 Digits • ₦150)
+                </Link>
+              </li>
               <li>
                 <Link href="/submit?service=IPE" className="hover:text-emerald-400 transition">
                   IPE Clearance (15 Chars)

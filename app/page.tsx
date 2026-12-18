@@ -83,6 +83,17 @@ export default function HomePage() {
           <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-1.5">
             <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
               <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+              How does NIN Verification (₦150) work?
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed pl-6">
+              Select <strong>NIN Verification</strong> first in the submission desk, enter the 11-digit NIN, and submit.
+              Your ₦150 verification request is routed directly to the Admin Portal queue for review and processing.
+            </p>
+          </div>
+
+          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-1.5">
+            <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+              <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0" />
               What is the difference between IPE and Mod IPE?
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed pl-6">

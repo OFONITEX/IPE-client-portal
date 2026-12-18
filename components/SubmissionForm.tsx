@@ -6,6 +6,7 @@ import { ServiceType, DOBModificationData, PhoneModificationData, NameModificati
 import { SERVICES } from "@/lib/config";
 import { validateServiceCode, formatCurrency } from "@/lib/utils";
 import {
+  ShieldCheck,
   ShieldAlert,
   FileEdit,
   CheckCircle2,
@@ -31,7 +32,7 @@ interface Props {
   initialService?: ServiceType;
 }
 
-export function SubmissionForm({ initialService = "IPE" }: Props) {
+export function SubmissionForm({ initialService = "VERIFICATION" }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -128,7 +129,7 @@ export function SubmissionForm({ initialService = "IPE" }: Props) {
     }
   }, [searchParams]);
 
-  const serviceConfig = SERVICES[selectedService] || SERVICES.IPE;
+  const serviceConfig = SERVICES[selectedService] || SERVICES.VERIFICATION;
 
   // Dynamic price computation (with sub-rates for modification types)
   const currentPrice =
@@ -136,7 +137,7 @@ export function SubmissionForm({ initialService = "IPE" }: Props) {
       ? modificationType === "Date of Birth" || modificationType === "DOB above 5 years"
         ? 53000
         : 6500
-      : SERVICES[selectedService]?.price || 550;
+      : SERVICES[selectedService]?.price || 150;
 
   // Real-time validation computation
   const validation = validateServiceCode(selectedService, identifierCode);
@@ -146,6 +147,7 @@ export function SubmissionForm({ initialService = "IPE" }: Props) {
   const handleCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     if (
+      selectedService === "VERIFICATION" ||
       selectedService === "VALIDATION" ||
       selectedService === "MOD_VALIDATION" ||
       selectedService === "MODIFICATION"
@@ -291,6 +293,8 @@ export function SubmissionForm({ initialService = "IPE" }: Props) {
 
   const getServiceIcon = (id: ServiceType) => {
     switch (id) {
+      case "VERIFICATION":
+        return <ShieldCheck className="w-5 h-5" />;
       case "IPE":
         return <ShieldAlert className="w-5 h-5" />;
       case "MOD_IPE":
@@ -389,13 +393,47 @@ export function SubmissionForm({ initialService = "IPE" }: Props) {
             </div>
           </div>
         )}
-        {/* Service Selector Grid (5 Services) */}
+        {/* Service Selector Grid (6 Services — Verification First) */}
         <div>
           <label className="block text-sm font-semibold text-slate-900 mb-3">
             Choose Required Service <span className="text-rose-500">*</span>
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            {/* 1. IPE */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {/* 1. NIN Verification (₦150) */}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedService("VERIFICATION");
+                setIdentifierCode("");
+              }}
+              className={`text-left p-3 rounded-xl border-2 transition flex flex-col justify-between ${
+                selectedService === "VERIFICATION"
+                  ? "border-emerald-600 bg-emerald-50/80 shadow-sm ring-1 ring-emerald-600/30"
+                  : "border-slate-200 hover:border-slate-300 bg-white"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    selectedService === "VERIFICATION" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                  11 Digits
+                </span>
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-900 text-xs sm:text-sm leading-tight">NIN Verification</h4>
+                <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">Instant Verification API lookup</p>
+                <span className="text-xs font-extrabold text-emerald-700 mt-1 block">
+                  {formatCurrency(SERVICES.VERIFICATION.price)}
+                </span>
+              </div>
+            </button>
+
+            {/* 2. IPE */}
             <button
               type="button"
               onClick={() => {
@@ -651,6 +689,29 @@ export function SubmissionForm({ initialService = "IPE" }: Props) {
             </div>
           )}
         </div>
+
+        {/* NIN Verification (₦150) Info Callout */}
+        {selectedService === "VERIFICATION" && (
+          <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 flex items-start gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  NIN Verification ({formatCurrency(SERVICES.VERIFICATION.price)})
+                </h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  Admin Queue
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Enter the 11-digit NIN above and submit. Your {formatCurrency(SERVICES.VERIFICATION.price)} verification
+                request is sent directly to the Admin Portal queue for review and processing.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Name Correction Extended Form */}
         {selectedService === "MODIFICATION" && isNameType && (
